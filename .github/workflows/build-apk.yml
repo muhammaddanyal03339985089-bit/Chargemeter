@@ -11,13 +11,16 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract ChargeMeter project
+      - name: Extract project
         run: |
           mkdir source
-          unzip "$(find . -maxdepth 1 -name '*.zip' | head -n 1)" -d source
+          ZIP_FILE=$(find . -maxdepth 1 -name '*.zip' -print -quit)
+          test -n "$ZIP_FILE"
+          unzip -q "$ZIP_FILE" -d source
+          test -f source/settings.gradle
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -25,13 +28,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Accept Android licenses
-        run: |
-          yes | sdkmanager --licenses || true
-
-      - name: Install Android SDK
-        run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -41,10 +41,11 @@ jobs:
       - name: Build APK
         run: |
           cd source
-          gradle assembleDebug
+          gradle --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ChargeMeter-APK
           path: source/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
